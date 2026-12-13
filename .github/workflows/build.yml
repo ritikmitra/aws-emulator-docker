@@ -149,8 +149,9 @@ jobs:
             exit 1
           fi
 
-      # For the SDK tests: uv installs boto3 from uv.lock, and Node.js runs the
-      # AWS SDK for JavaScript tests with the versions in package-lock.json.
+      # For the SDK tests: uv installs boto3 from uv.lock, Node.js runs the
+      # AWS SDK for JavaScript tests with the versions in package-lock.json, and
+      # Maven runs the AWS SDK for Java tests with the versions in pom.xml.
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
 
@@ -159,9 +160,24 @@ jobs:
         with:
           node-version: 24
 
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: tests/sdk/java/pom.xml
+
+      - name: Make sure Maven is installed
+        run: |
+          if ! command -v mvn >/dev/null 2>&1; then
+            sudo apt-get update -q && sudo apt-get install -y -q maven
+          fi
+          mvn -v
+
       - name: Run the smoke test and the SDK tests
         env:
-          SDK_TESTS: python node
+          SDK_TESTS: python node java
         run: tests/smoke-test.sh aws-emulator-local
 
       - name: Log in to GitHub Container Registry

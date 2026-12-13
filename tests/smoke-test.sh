@@ -7,10 +7,10 @@
 # service in SERVICES: S3, DynamoDB, SQS, SNS, KMS, Secrets Manager and SSM.
 # Always stops the container at the end, even when a check fails.
 #
-# Usage:   [SERVICES="..."] [SDK_TESTS="python node"] tests/smoke-test.sh [image]
+# Usage:   [SERVICES="..."] [SDK_TESTS="python node java"] tests/smoke-test.sh [image]
 # Example: tests/smoke-test.sh aws-emulator-local
 #          SERVICES="s3 dynamodb" tests/smoke-test.sh aws-emulator-local
-#          SDK_TESTS="python" tests/smoke-test.sh aws-emulator-local
+#          SDK_TESTS="python node java" tests/smoke-test.sh aws-emulator-local
 #
 # Exit code: 0 if every check passed, non-zero otherwise.
 
@@ -251,9 +251,10 @@ for service in $SERVICES; do
 done
 
 # --- Optional: the same kind of checks through AWS SDKs ----------------------
-# SDK_TESTS="python node" also runs tests/sdk/<language> against this emulator.
-# The SDKs read the AWS_* variables exported above. Node.js doesn't read
-# AWS_CA_BUNDLE, so it gets the certificate through NODE_EXTRA_CA_CERTS instead.
+# SDK_TESTS="python node java" also runs tests/sdk/<language> against this emulator.
+# The SDKs read the AWS_* variables exported above. Node.js and Java don't read
+# AWS_CA_BUNDLE: Node.js gets the certificate through NODE_EXTRA_CA_CERTS, and
+# Java through the emulator's truststore.p12 (see tests/sdk/java/pom.xml).
 SDK_TESTS="${SDK_TESTS:-}"
 TESTS_DIR="$(cd "$(dirname "$0")" && pwd)"
 for sdk in $SDK_TESTS; do
@@ -268,8 +269,13 @@ for sdk in $SDK_TESTS; do
       log "SDK: JavaScript v3 (Node.js)"
       (cd "$TESTS_DIR/sdk/node" && npm ci --no-audit --no-fund --silent && NODE_EXTRA_CA_CERTS="$AWS_CA_BUNDLE" npm test)
       ;;
+    java)
+      log "SDK: Java 2.x (Maven)"
+      (cd "$TESTS_DIR/sdk/java" && mvn -B --no-transfer-progress test \
+        -Demulator.truststore="$EMU_DIR/truststore.p12")
+      ;;
     *)
-      fail "unknown SDK '$sdk' in SDK_TESTS. Known: python node"
+      fail "unknown SDK '$sdk' in SDK_TESTS. Known: python node java"
       ;;
   esac
 done
