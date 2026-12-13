@@ -1,0 +1,23 @@
+# Python tooling for this repository, managed with uv (https://docs.astral.sh/uv/).
+#
+# This is not a Python package: nothing is built, installed or published
+# (package = false), and there's no src/ folder. uv only uses this file to pick
+# a Python version and to install the SDK tests' dependencies.
+#
+# The unit tests and scripts/check_version.py use only the standard library,
+# so they need nothing from here and still run with a plain `python3`.
+
+[project]
+# uv requires name and version whenever a [project] table exists. They're
+# labels for the lock file only; they don't matter because nothing is published.
+name = "aws-local-emulator"
+version = "0.0.0"
+requires-python = ">=3.10"
+dependencies = []
+
+[dependency-groups]
+# Only for tests/sdk/python: uv run --group sdk ...
+sdk = ["boto3>=1.35"]
+
+[tool.uv]
+package = false
