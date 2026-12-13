@@ -1,6 +1,6 @@
-# aws-local-emulator
+# aws-emulator-docker
 
-[![Build, test and publish](https://github.com/ritikmitra/aws-local-emulator/actions/workflows/build.yml/badge.svg)](https://github.com/ritikmitra/aws-local-emulator/actions/workflows/build.yml)
+[![Build, test and publish](https://github.com/ritikmitra/aws-emulator-docker/actions/workflows/build.yml/badge.svg)](https://github.com/ritikmitra/aws-emulator-docker/actions/workflows/build.yml)
 
 Community-built Docker images for [AWS Emulator](https://github.com/aws/aws-emulator): pinned to a specific version, verified against AWS's package-signing key, and built for both ARM64 and AMD64 from one Dockerfile.
 
@@ -145,8 +145,8 @@ docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revis
 ## Building the image yourself
 
 ```bash
-git clone https://github.com/ritikmitra/aws-local-emulator.git
-cd aws-local-emulator
+git clone https://github.com/ritikmitra/aws-emulator-docker.git
+cd aws-emulator-docker
 docker build -t aws-emulator-local -f docker/Dockerfile docker/
 ```
 

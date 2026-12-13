@@ -10,7 +10,7 @@
 [project]
 # uv requires name and version whenever a [project] table exists. They're
 # labels for the lock file only; they don't matter because nothing is published.
-name = "aws-local-emulator"
+name = "aws-emulator-docker"
 version = "0.0.0"
 requires-python = ">=3.10"
 dependencies = []

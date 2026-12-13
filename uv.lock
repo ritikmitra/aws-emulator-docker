@@ -3,7 +3,7 @@ revision = 5
 requires-python = ">=3.10"
 
 [[package]]
-name = "aws-local-emulator"
+name = "aws-emulator-docker"
 version = "0.0.0"
 source = { virtual = "." }
 
