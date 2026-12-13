@@ -178,6 +178,17 @@ check_sns() {
   queue_arn="$(aws sqs get-queue-attributes --queue-url "$queue_url" \
     --attribute-names QueueArn --query 'Attributes.QueueArn' --output text)"
 
+  # As in real AWS, a queue only accepts messages from SNS if its access policy
+  # allows it. Without this, the emulator withholds the notification.
+  local policy
+  policy='{"Version":"2012-10-17","Statement":[{"Effect":"Allow",'
+  policy+='"Principal":{"Service":"sns.amazonaws.com"},"Action":"sqs:SendMessage",'
+  policy+='"Resource":"'"$queue_arn"'","Condition":{"ArnEquals":{"aws:SourceArn":"'"$topic"'"}}}]}'
+  # The policy is a JSON string inside JSON, so its quotes are escaped.
+  printf '{"Policy":"%s"}' "${policy//\"/\\\"}" > "$WORKDIR/sns-queue-attributes.json"
+  aws sqs set-queue-attributes --queue-url "$queue_url" \
+    --attributes "file://$WORKDIR/sns-queue-attributes.json"
+
   aws sns subscribe --topic-arn "$topic" --protocol sqs --notification-endpoint "$queue_arn" \
     --attributes RawMessageDelivery=true >/dev/null
   aws sns publish --topic-arn "$topic" --message "hello sns" >/dev/null
