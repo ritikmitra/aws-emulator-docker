@@ -9,7 +9,7 @@
 // "Point the AWS CLI at the emulator" in the README, and also:
 //
 //     export NODE_EXTRA_CA_CERTS=~/.aws/emulator/9297/ca.pem
-//     cd tests/sdk/node && npm install && npm test
+//     cd tests/sdk/node && npm ci && npm test
 //
 // Two things differ from the AWS CLI and boto3, and they're the reason this test exists:
 //   1. Node.js ignores AWS_CA_BUNDLE. It trusts the emulator's certificate only

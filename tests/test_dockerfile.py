@@ -83,7 +83,9 @@ class TestSupplyChain(DockerfileTestCase):
         for url in urls:
             self.assertTrue(url.startswith("https://"), url)
         for call in re.findall(r"curl\s+(-\S+)", self.run_script):
-            self.assertIn("f", call, "curl without -f saves error pages as if they were files")
+            self.assertIn(
+                "f", call, "curl without -f saves error pages as if they were files"
+            )
 
     def test_fingerprint_is_checked_before_the_package_is_downloaded(self):
         check = self.run_script.find('"$SIGNER_FINGERPRINT"')
@@ -101,7 +103,10 @@ class TestSupplyChain(DockerfileTestCase):
         self.assertIn("--verify", self.run_script)
 
     def test_verification_trusts_only_the_pinned_keyring(self):
-        self.assertRegex(self.run_script, r"--no-default-keyring\s+--keyring\s+\./aws-publishing\.gpg")
+        self.assertRegex(
+            self.run_script,
+            r"--no-default-keyring\s+--keyring\s+\./aws-publishing\.gpg",
+        )
 
     def test_steps_are_chained_so_any_failure_stops_the_build(self):
         # A ";" between steps would let the build carry on after a failed check.
@@ -121,7 +126,9 @@ class TestArchitectures(DockerfileTestCase):
         self.assertIn('arm64) ARCH="aarch64"', self.run_script)
 
     def test_unknown_architecture_fails(self):
-        self.assertRegex(self.run_script, r"\*\) echo \"ERROR: unsupported architecture.*exit 1")
+        self.assertRegex(
+            self.run_script, r"\*\) echo \"ERROR: unsupported architecture.*exit 1"
+        )
 
 
 class TestRuntime(DockerfileTestCase):
@@ -176,7 +183,10 @@ class TestSmokeTestScript(unittest.TestCase):
     @unittest.skipUnless(shutil.which("bash"), "bash isn't installed")
     def test_bash_syntax(self):
         result = subprocess.run(
-            ["bash", "-n", SMOKE_TEST.as_posix()], capture_output=True, text=True
+            ["bash", "-n", SMOKE_TEST.as_posix()],
+            check=False,
+            capture_output=True,
+            text=True,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 

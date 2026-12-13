@@ -212,7 +212,7 @@ There are three layers of tests. Only the first runs without Docker.
 |---|---|---|---|
 | Unit and static checks | [`tests/test_check_version.py`](tests/test_check_version.py), [`tests/test_dockerfile.py`](tests/test_dockerfile.py) | Python 3.10 or later | Every push and pull request, and before every release check |
 | Smoke test (AWS CLI) | [`tests/smoke-test.sh`](tests/smoke-test.sh) | Docker, AWS CLI v2 | On AMD64 and ARM64, before anything is published |
-| SDK tests | [`tests/sdk/python/`](tests/sdk/python/), [`tests/sdk/node/`](tests/sdk/node/) | Docker, plus [uv](https://docs.astral.sh/uv/) for Python, or Node.js 20 or later | Not yet; run them by hand |
+| SDK tests | [`tests/sdk/python/`](tests/sdk/python/), [`tests/sdk/node/`](tests/sdk/node/) | Docker, plus [uv](https://docs.astral.sh/uv/) for Python, or Node.js 20 or later | With the smoke test, on AMD64 and ARM64 |
 
 ### Unit and static checks
 
@@ -271,7 +271,7 @@ Both refuse to run unless the account is `000000000000`. The easiest way to run 
 uv run --group sdk python -m unittest discover -s tests/sdk/python -v
 
 export NODE_EXTRA_CA_CERTS=~/.aws/emulator/9297/ca.pem
-(cd tests/sdk/node && npm install && npm test)
+(cd tests/sdk/node && npm ci && npm test)
 ```
 
 For other SDKs (Go, Java, Rust, .NET), see AWS's guide [Pointing your AWS SDK at AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/point-sdk-to-emulator.html).
@@ -323,7 +323,7 @@ tests/
 - [x] Daily detection of new AWS Emulator releases, with an automatic pull request
 - [x] Unit tests for the release checker and static checks on the Dockerfile
 - [x] SDK tests for Python (boto3) and JavaScript (Node.js)
-- [ ] Run the SDK tests in CI
+- [x] SDK tests run in CI on both architectures
 - [ ] SDK tests for Go and Java
 - [ ] Docker Compose example
 

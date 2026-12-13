@@ -266,7 +266,7 @@ for sdk in $SDK_TESTS; do
       ;;
     node)
       log "SDK: JavaScript v3 (Node.js)"
-      (cd "$TESTS_DIR/sdk/node" && npm install --no-audit --no-fund --silent && NODE_EXTRA_CA_CERTS="$AWS_CA_BUNDLE" npm test)
+      (cd "$TESTS_DIR/sdk/node" && npm ci --no-audit --no-fund --silent && NODE_EXTRA_CA_CERTS="$AWS_CA_BUNDLE" npm test)
       ;;
     *)
       fail "unknown SDK '$sdk' in SDK_TESTS. Known: python node"

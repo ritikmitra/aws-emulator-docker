@@ -38,7 +38,9 @@ def setUpModule():
     if boto3 is None:
         raise unittest.SkipTest("boto3 isn't installed: run with uv run --group sdk")
     if not os.environ.get("AWS_ENDPOINT_URL"):
-        raise unittest.SkipTest("AWS_ENDPOINT_URL isn't set, so there's no emulator to test")
+        raise unittest.SkipTest(
+            "AWS_ENDPOINT_URL isn't set, so there's no emulator to test"
+        )
 
     # Safety first: never run these tests against a real AWS account.
     account = boto3.client("sts").get_caller_identity()["Account"]
@@ -99,7 +101,9 @@ class TestSQS(unittest.TestCase):
         self.addCleanup(sqs.delete_queue, QueueUrl=url)
 
         sqs.send_message(QueueUrl=url, MessageBody="hello from boto3")
-        messages = sqs.receive_message(QueueUrl=url, WaitTimeSeconds=5).get("Messages", [])
+        messages = sqs.receive_message(QueueUrl=url, WaitTimeSeconds=5).get(
+            "Messages", []
+        )
 
         self.assertEqual(len(messages), 1)
         self.assertEqual(messages[0]["Body"], "hello from boto3")

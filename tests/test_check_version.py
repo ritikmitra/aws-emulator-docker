@@ -210,9 +210,11 @@ class TestMain(TempDirTestCase):
 
         fetch = mock.Mock(return_value=versions, side_effect=error)
         output = io.StringIO()
-        with mock.patch.object(check_version, "DOCKERFILE", path), mock.patch.object(
-            check_version, "fetch_lts_versions", fetch
-        ), redirect_stdout(output):
+        with (
+            mock.patch.object(check_version, "DOCKERFILE", path),
+            mock.patch.object(check_version, "fetch_lts_versions", fetch),
+            redirect_stdout(output),
+        ):
             check_version.main()
         return output.getvalue(), path
 
