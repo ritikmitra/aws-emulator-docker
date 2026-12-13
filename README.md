@@ -269,7 +269,7 @@ The smoke test uses the AWS CLI. Most people use AWS Emulator from code, and eac
 > [!TIP]
 > AWS's guide gives Java the trust store through `JAVA_TOOL_OPTIONS`. Every JVM reads that variable, including Maven and Gradle, and the emulator's trust store replaces Java's default one. So Maven can then no longer download from Maven Central, and fails with `PKIX path building failed`. The Java test avoids this by giving the trust store only to the test JVM, through `argLine` in [`pom.xml`](tests/sdk/java/pom.xml). In Gradle, use `jvmArgs` in the `test` task. Put the path in quotes there too, in case it contains a space.
 
-Both refuse to run unless the account is `000000000000`. The easiest way to run them is `SDK_TESTS=...` above, which sets every variable. To run them against an emulator you started yourself, set the variables from [step 3](#3-point-the-aws-cli-at-the-emulator), then:
+They all refuse to run unless the account is `000000000000`. When no emulator is configured, the Python and Java tests skip, so running them by hand is safe. Under the smoke test, which sets `REQUIRE_EMULATOR=1`, a skip fails the run instead, so CI can't go green without testing anything. The easiest way to run them is `SDK_TESTS=...` above, which sets every variable. To run them against an emulator you started yourself, set the variables from [step 3](#3-point-the-aws-cli-at-the-emulator), then:
 
 ```bash
 uv run --group sdk python -m unittest discover -s tests/sdk/python -v

@@ -21,7 +21,8 @@
 package emulator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.abort;
 
 import java.util.List;
 import java.util.Map;
@@ -58,9 +59,15 @@ class SdkTest {
     // Safety first: never run these tests against a real AWS account.
     @BeforeAll
     static void onlyAgainstTheEmulator() {
-        assumeTrue(
-                System.getenv("AWS_ENDPOINT_URL") != null,
-                "AWS_ENDPOINT_URL isn't set, so there's no emulator to test");
+        if (System.getenv("AWS_ENDPOINT_URL") == null) {
+            String reason = "AWS_ENDPOINT_URL isn't set, so there's no emulator to test";
+            // The smoke test sets REQUIRE_EMULATOR=1: there, a skip can only mean
+            // its setup is broken, and a skipped run must not pass as a green one.
+            if ("1".equals(System.getenv("REQUIRE_EMULATOR"))) {
+                fail(reason + ", but REQUIRE_EMULATOR=1 says there must be one");
+            }
+            abort(reason);
+        }
         try (StsClient sts = StsClient.builder().overrideConfiguration(OVERRIDES).build()) {
             String account = sts.getCallerIdentity().account();
             assertEquals(

@@ -256,6 +256,9 @@ done
 # AWS_CA_BUNDLE: Node.js gets the certificate through NODE_EXTRA_CA_CERTS, and
 # Java through the emulator's truststore.p12 (see tests/sdk/java/pom.xml).
 SDK_TESTS="${SDK_TESTS:-}"
+# The SDK tests skip when they find no emulator, so they're safe on a laptop.
+# Here an emulator is running, so a skip would mean broken setup: make it fail.
+export REQUIRE_EMULATOR=1
 TESTS_DIR="$(cd "$(dirname "$0")" && pwd)"
 for sdk in $SDK_TESTS; do
   case "$sdk" in
