@@ -175,9 +175,32 @@ jobs:
           fi
           mvn -v
 
+      # Maven Central sometimes answers 429 (Too Many Requests) to GitHub's shared
+      # runners, mostly when pom.xml changed and the cache misses. Download everything
+      # here, before the emulator starts, and retry after a pause, so a busy Maven
+      # Central shows up as this step failing, not as a failed test.
+      # No emulator is configured yet, so the tests compile and then skip; running
+      # them also fetches the test-runner plugin, which Maven only loads at that point.
+      - name: Download the Java test dependencies
+        working-directory: tests/sdk/java
+        run: |
+          for attempt in 1 2 3; do
+            if mvn -B --no-transfer-progress test; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Attempt $attempt failed. Retrying in $((attempt * 60)) seconds."
+              sleep $((attempt * 60))
+            fi
+          done
+          echo "ERROR: couldn't download the Java test dependencies after 3 attempts" >&2
+          exit 1
+
       - name: Run the smoke test and the SDK tests
         env:
           SDK_TESTS: python node java
+          # Everything was downloaded above, so Maven needs no network now.
+          MAVEN_ARGS: --offline
         run: tests/smoke-test.sh aws-emulator-local
 
       - name: Log in to GitHub Container Registry
