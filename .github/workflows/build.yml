@@ -149,7 +149,19 @@ jobs:
             exit 1
           fi
 
-      - name: Run the smoke test
+      # For the SDK tests: uv installs boto3 from uv.lock, and Node.js runs the
+      # AWS SDK for JavaScript tests with the versions in package-lock.json.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Run the smoke test and the SDK tests
+        env:
+          SDK_TESTS: python node
         run: tests/smoke-test.sh aws-emulator-local
 
       - name: Log in to GitHub Container Registry

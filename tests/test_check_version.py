@@ -7,15 +7,19 @@ No network or Docker needed: fake versions.json files and Dockerfiles
 are written to a temporary folder for each test.
 """
 
+import io
 import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 # Make scripts/ importable, so the tests can use our functions.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
+import check_version  # pyright: ignore[reportMissingImports]
 from check_version import (  # pyright: ignore[reportMissingImports]
     fetch_lts_versions,
     newest_version,
@@ -195,6 +199,59 @@ class TestUpdateDockerVersion(TempDirTestCase):
         with self.assertRaises(ValueError):
             update_docker_version(path, "1.0.336", "one")
         self.assertEqual(path.read_text(encoding="utf-8"), SAMPLE_DOCKERFILE)
+
+
+class TestMain(TempDirTestCase):
+    """The whole check, end to end, with the download and the Dockerfile path faked."""
+
+    def run_main(self, versions=None, error=None) -> tuple[str, Path]:
+        path = self.dir / "Dockerfile"
+        path.write_text(SAMPLE_DOCKERFILE, encoding="utf-8")
+
+        fetch = mock.Mock(return_value=versions, side_effect=error)
+        output = io.StringIO()
+        with (
+            mock.patch.object(check_version, "DOCKERFILE", path),
+            mock.patch.object(check_version, "fetch_lts_versions", fetch),
+            redirect_stdout(output),
+        ):
+            check_version.main()
+        return output.getvalue(), path
+
+    def test_newer_version_updates_the_dockerfile(self):
+        output, path = self.run_main(versions=["1.0.322.1", "1.0.336.2"])
+        self.assertIn("Update available", output)
+        self.assertEqual(read_dockerfile_version(path), "1.0.336.2")
+
+    def test_same_version_leaves_the_dockerfile_alone(self):
+        output, path = self.run_main(versions=["1.0.322.1"])
+        self.assertIn("Up to date", output)
+        self.assertEqual(path.read_text(encoding="utf-8"), SAMPLE_DOCKERFILE)
+
+    def test_older_version_never_downgrades(self):
+        # If AWS ever pulls a release, the newest listed may be older than ours.
+        output, path = self.run_main(versions=["1.0.100.1"])
+        self.assertIn("Up to date", output)
+        self.assertEqual(path.read_text(encoding="utf-8"), SAMPLE_DOCKERFILE)
+
+    def test_bad_data_exits_with_an_error(self):
+        # Exit code 1 makes the workflow fail visibly instead of opening a bad PR.
+        with self.assertRaises(SystemExit) as raised:
+            self.run_main(error=ValueError("no aws-emulator LTS versions found"))
+        self.assertEqual(raised.exception.code, 1)
+
+    def test_malformed_version_exits_with_an_error(self):
+        with self.assertRaises(SystemExit) as raised:
+            self.run_main(versions=["1.0.336"])
+        self.assertEqual(raised.exception.code, 1)
+
+
+class TestRealDockerfile(unittest.TestCase):
+    """The checker must be able to read the Dockerfile this repository ships."""
+
+    def test_reads_the_shipped_dockerfile(self):
+        version = read_dockerfile_version(check_version.DOCKERFILE)
+        self.assertEqual(len(parse_version(version)), 4)
 
 
 if __name__ == "__main__":

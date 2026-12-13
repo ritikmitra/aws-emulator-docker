@@ -21,3 +21,9 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
+
+# Node.js dependencies for the SDK tests
+node_modules/
+
+# Virtual environment created by uv
+.venv/

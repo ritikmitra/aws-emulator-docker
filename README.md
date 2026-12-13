@@ -18,7 +18,8 @@ AWS doesn't publish a prebuilt container image for AWS Emulator. On macOS and Wi
 | Signing key | Not checked | Fingerprint pinned; the build fails if it changes |
 | ARM64 and AMD64 | Edit the file by hand | Picked automatically |
 | Prebuilt image | No, every user builds it | Yes, on GitHub Container Registry |
-| Tested before release | No | Smoke-tested on real AMD64 and ARM64 machines |
+| Tested before release | No | Smoke-tested on real AMD64 and ARM64 machines, across seven services |
+| New AWS releases | Rebuild by hand | Detected daily; a pull request is opened automatically |
 
 ## Supported platforms
 
@@ -39,10 +40,10 @@ Each tag covers both architectures. Docker pulls the right one for your machine 
 ### 1. Pull the image
 
 ```bash
-docker pull ghcr.io/YOUR_USERNAME/aws-emulator:latest
+docker pull ghcr.io/ritikmitra/aws-emulator:latest
 ```
 
-For repeatable tests, pin a version instead of `latest`, for example `ghcr.io/YOUR_USERNAME/aws-emulator:1.0.322.1`. See [Image tags](#image-tags).
+For repeatable tests, pin a version instead of `latest`, for example `ghcr.io/ritikmitra/aws-emulator:1.0.322.1`. See [Image tags](#image-tags).
 
 ### 2. Start the emulator
 
@@ -56,7 +57,7 @@ mkdir -p ~/.aws/emulator
 docker run --rm --memory=2g --memory-swap=2g \
   -p 127.0.0.1:9297:9297 \
   -e HOME="$HOME" -v "$HOME/.aws/emulator:$HOME/.aws/emulator" \
-  ghcr.io/YOUR_USERNAME/aws-emulator:latest -p 9297
+  ghcr.io/ritikmitra/aws-emulator:latest -p 9297
 ```
 
 On Linux, also add `--user "$(id -u):$(id -g)"` after `docker run` so the files the emulator creates belong to you.
@@ -68,7 +69,7 @@ New-Item -ItemType Directory -Force "$env:USERPROFILE\.aws\emulator"
 
 docker run --rm --memory=2g --memory-swap=2g -p "127.0.0.1:9297:9297" `
   -v "$env:USERPROFILE\.aws\emulator:/home/emulator/.aws/emulator" `
-  ghcr.io/YOUR_USERNAME/aws-emulator:latest -p 9297
+  ghcr.io/ritikmitra/aws-emulator:latest -p 9297
 ```
 
 > [!WARNING]
@@ -138,22 +139,18 @@ To turn telemetry off, either add `--telemetry off` at the end of the `docker ru
 Version tags use the same format as AWS's `versions.json`. Each image is labeled with the commit that built it, so you can trace it back to this repository:
 
 ```bash
-docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/YOUR_USERNAME/aws-emulator:1.0.322.1
+docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/ritikmitra/aws-emulator:1.0.322.1
 ```
 
 ## Building the image yourself
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/aws-emulator-docker.git
+git clone https://github.com/ritikmitra/aws-emulator-docker.git
 cd aws-emulator-docker
 docker build -t aws-emulator-local -f docker/Dockerfile docker/
 ```
 
-To run the same smoke test that CI runs:
-
-```bash
-tests/smoke-test.sh aws-emulator-local
-```
+To run the same smoke test that CI runs, see [Testing](#testing).
 
 ### Building a specific version
 
@@ -167,14 +164,14 @@ docker build \
   -f docker/Dockerfile docker/
 ```
 
-AWS publishes security fixes only in the latest release, so prefer the newest version unless you need to pin an older one.
+AWS publishes security fixes only in the latest release, so prefer the newest version unless you need to pin an older one. The defaults in the Dockerfile always point to the newest version; see [Automatic updates](#automatic-updates).
 
 ### Build arguments
 
 | Argument | Default | Description |
 |---|---|---|
-| `VERSION` | `1.0.322` | Emulator version: the first three parts of a `versions.json` entry |
-| `RELEASE` | `1` | Package release: the last part of a `versions.json` entry |
+| `VERSION` | Set in [`docker/Dockerfile`](docker/Dockerfile) | Emulator version: the first three parts of a `versions.json` entry |
+| `RELEASE` | Set in [`docker/Dockerfile`](docker/Dockerfile) | Package release: the last part of a `versions.json` entry |
 | `SIGNER_FINGERPRINT` | `98BCF336A3BE53B734E967C52E5BF49BD940F624` | Expected fingerprint of AWS's package-signing key |
 | `TARGETARCH` | Set by Docker | `amd64` or `arm64` |
 
@@ -189,6 +186,123 @@ Every step must succeed, or the build stops:
 5. **Install the package**, then delete the downloaded files and keyring.
 6. **Run as an unprivileged user** (UID 1000), listening on `0.0.0.0` inside the container so that Docker can forward the port.
 
+## Automatic updates
+
+You don't need to watch for new AWS Emulator releases. Every day at 07:17 IST, the [Check for new release](.github/workflows/check-release.yml) workflow:
+
+1. Runs the unit tests, so a broken checker can never change anything.
+2. Runs [`scripts/check_version.py`](scripts/check_version.py), which downloads AWS's `versions.json`, keeps only `aws-emulator` LTS entries, and compares the newest one with `VERSION` and `RELEASE` in the Dockerfile. Versions are compared as numbers, so `1.0.1221.1` is newer than `1.0.999.1`, and it never downgrades.
+3. If a newer version exists, updates the Dockerfile on a `release/aws-emulator-<version>` branch, opens a pull request labeled `aws-emulator-update`, and starts the build on that branch.
+
+Merging the pull request publishes the new image and moves `latest`. Each version gets one branch, so a pull request you closed on purpose isn't reopened the next day. If `versions.json` changes format or has no LTS entries, the workflow fails rather than guess.
+
+To check by hand:
+
+```bash
+python3 scripts/check_version.py
+```
+
+It prints both versions and, if a newer one exists, edits `docker/Dockerfile` in place.
+
+## Testing
+
+There are three layers of tests. Only the first runs without Docker.
+
+| Layer | Files | Needs | Runs in CI |
+|---|---|---|---|
+| Unit and static checks | [`tests/test_check_version.py`](tests/test_check_version.py), [`tests/test_dockerfile.py`](tests/test_dockerfile.py) | Python 3.10 or later | Every push and pull request, and before every release check |
+| Smoke test (AWS CLI) | [`tests/smoke-test.sh`](tests/smoke-test.sh) | Docker, AWS CLI v2 | On AMD64 and ARM64, before anything is published |
+| SDK tests | [`tests/sdk/python/`](tests/sdk/python/), [`tests/sdk/node/`](tests/sdk/node/) | Docker, plus [uv](https://docs.astral.sh/uv/) for Python, or Node.js 20 or later | With the smoke test, on AMD64 and ARM64 |
+
+### Unit and static checks
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+No Docker, network or extra packages needed. They cover:
+
+- **The release checker:** version parsing and numeric comparison, filtering `versions.json`, reading and rewriting the Dockerfile, and the whole check end to end with the download faked.
+- **The Dockerfile's guarantees:** the signing-key fingerprint is a full 40-character fingerprint and is checked before the package download; the signature is verified, with only the pinned key, before `rpm -i`; every step is chained with `&&`; downloads use HTTPS with `curl -f`; both architectures are mapped; the container runs as a non-root user and binds `0.0.0.0`.
+- **The smoke test script:** strict mode, cleanup on exit, the account check before any service, the port published only on `127.0.0.1`, Unix line endings, and valid bash syntax.
+
+If an edit breaks one of the promises in this README, these tests fail in under a second, long before an image build would.
+
+### Smoke test
+
+```bash
+tests/smoke-test.sh aws-emulator-local
+```
+
+It starts the image in the background, waits for the health check, confirms the account is `000000000000` (so nothing can reach real AWS), then checks each service with a few core operations:
+
+| Service | What's checked |
+|---|---|
+| `s3` | Create a bucket; upload, download, list and delete an object |
+| `dynamodb` | Create a table; put, get and query an item |
+| `sqs` | Create a queue; send, receive and delete a message |
+| `sns` | Create a topic, subscribe an SQS queue, publish, and receive the message in the queue |
+| `kms` | Create a key; encrypt and decrypt |
+| `secretsmanager` | Create, read and delete a secret |
+| `ssm` | Put, read (decrypted) and delete a `SecureString` parameter |
+
+The container is always removed at the end, and its logs are printed if a check fails. Two variables change what runs:
+
+```bash
+# Only some services, for example while one isn't supported by an emulator version
+SERVICES="s3 dynamodb" tests/smoke-test.sh aws-emulator-local
+
+# Also run the SDK tests against the same emulator
+SDK_TESTS="python node" tests/smoke-test.sh aws-emulator-local
+```
+
+### SDK tests
+
+The smoke test uses the AWS CLI. Most people use AWS Emulator from code, and each SDK connects a little differently, so the SDK tests check the same kind of operations from real programs. They also work as copyable examples of how to point each SDK at the emulator:
+
+| Language | SDK | Settings it needs beyond the AWS CLI's |
+|---|---|---|
+| Python | boto3 | None. It reads `AWS_ENDPOINT_URL` and `AWS_CA_BUNDLE`. |
+| JavaScript (Node.js) | AWS SDK for JavaScript v3 | `NODE_EXTRA_CA_CERTS` set to the emulator's `ca.pem`, because Node.js ignores `AWS_CA_BUNDLE`. Each client is created with `disableHostPrefix: true`. |
+
+Both refuse to run unless the account is `000000000000`. The easiest way to run them is `SDK_TESTS=...` above, which sets every variable. To run them against an emulator you started yourself, set the variables from [step 3](#3-point-the-aws-cli-at-the-emulator), then:
+
+```bash
+uv run --group sdk python -m unittest discover -s tests/sdk/python -v
+
+export NODE_EXTRA_CA_CERTS=~/.aws/emulator/9297/ca.pem
+(cd tests/sdk/node && npm ci && npm test)
+```
+
+For other SDKs (Go, Java, Rust, .NET), see AWS's guide [Pointing your AWS SDK at AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/point-sdk-to-emulator.html).
+
+### Python tooling
+
+Python dependencies are managed with [uv](https://docs.astral.sh/uv/) through [`pyproject.toml`](pyproject.toml) and [`uv.lock`](uv.lock) in the project root. This isn't a Python package: there's no `src/` folder and nothing is built (`package = false`). The only dependency is boto3, in the `sdk` group, for the SDK tests.
+
+The unit tests and `scripts/check_version.py` use only the standard library. They run with a plain `python3`, which is how CI runs them, or with `uv run python -m unittest discover -s tests -v`.
+
+To add a dependency for the SDK tests, run `uv add --group sdk <package>` and commit both files.
+
+## Project layout
+
+```text
+.github/workflows/
+  build.yml            Build and smoke-test on AMD64 and ARM64; publish from main
+  check-release.yml    Daily check for new AWS Emulator versions; opens a pull request
+docker/Dockerfile      The image: pinned version, verified signature, non-root user
+pyproject.toml         uv settings and the SDK tests' Python dependencies (not a package)
+uv.lock                Exact versions of those dependencies
+scripts/
+  check_version.py     Compares versions.json with the Dockerfile and updates it
+tests/
+  test_check_version.py  Unit tests for the release checker
+  test_dockerfile.py     Static checks on the Dockerfile and smoke test script
+  smoke-test.sh          Runs the image and checks seven services with the AWS CLI
+  sdk/python/            The same kind of checks with boto3 (dependencies in pyproject.toml)
+  sdk/node/              The same kind of checks with the AWS SDK for JavaScript v3
+```
+
 ## Things to know
 
 - **For testing only.** As AWS advises, don't use the emulator for production workloads or to test security, such as IAM policies. See [Security in AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/security.html).
@@ -202,12 +316,15 @@ Every step must succeed, or the build stops:
 - [x] Pinned, signature-verified image
 - [x] Signing-key fingerprint pinning
 - [x] One Dockerfile for ARM64 and AMD64
-- [x] Automated smoke test (S3)
+- [x] Automated smoke test: S3, DynamoDB, SQS, SNS, KMS, Secrets Manager, SSM
 - [x] GitHub Actions builds and tests on real AMD64 and ARM64 machines
 - [x] Multi-architecture images published to GitHub Container Registry
 - [x] Immutable version tags
-- [ ] DynamoDB smoke test
-- [ ] Daily detection of new AWS Emulator releases
+- [x] Daily detection of new AWS Emulator releases, with an automatic pull request
+- [x] Unit tests for the release checker and static checks on the Dockerfile
+- [x] SDK tests for Python (boto3) and JavaScript (Node.js)
+- [x] SDK tests run in CI on both architectures
+- [ ] SDK tests for Go and Java
 - [ ] Docker Compose example
 
 ## Licensing

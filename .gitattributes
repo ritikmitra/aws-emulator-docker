@@ -1,0 +1,3 @@
+# Shell scripts must keep Unix line endings, even when checked out on Windows,
+# or bash fails with "bad interpreter". tests/test_dockerfile.py checks this.
+*.sh text eol=lf
