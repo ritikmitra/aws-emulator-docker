@@ -34,13 +34,19 @@ except ImportError:  # pragma: no cover - depends on the machine
 EMULATOR_ACCOUNT = "000000000000"
 
 
+def skip_or_fail(reason: str):
+    # The smoke test sets REQUIRE_EMULATOR=1: there, a skip can only mean its
+    # setup is broken, and "OK (skipped=1)" must not pass as a green run.
+    if os.environ.get("REQUIRE_EMULATOR") == "1":
+        raise RuntimeError(f"{reason}, but REQUIRE_EMULATOR=1 says there must be one")
+    raise unittest.SkipTest(reason)
+
+
 def setUpModule():
     if boto3 is None:
-        raise unittest.SkipTest("boto3 isn't installed: run with uv run --group sdk")
+        skip_or_fail("boto3 isn't installed: run with uv run --group sdk")
     if not os.environ.get("AWS_ENDPOINT_URL"):
-        raise unittest.SkipTest(
-            "AWS_ENDPOINT_URL isn't set, so there's no emulator to test"
-        )
+        skip_or_fail("AWS_ENDPOINT_URL isn't set, so there's no emulator to test")
 
     # Safety first: never run these tests against a real AWS account.
     account = boto3.client("sts").get_caller_identity()["Account"]

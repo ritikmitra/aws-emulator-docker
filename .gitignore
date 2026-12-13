@@ -27,3 +27,6 @@ node_modules/
 
 # Virtual environment created by uv
 .venv/
+
+# Maven build output for the Java SDK tests
+target/

@@ -212,7 +212,7 @@ There are three layers of tests. Only the first runs without Docker.
 |---|---|---|---|
 | Unit and static checks | [`tests/test_check_version.py`](tests/test_check_version.py), [`tests/test_dockerfile.py`](tests/test_dockerfile.py) | Python 3.10 or later | Every push and pull request, and before every release check |
 | Smoke test (AWS CLI) | [`tests/smoke-test.sh`](tests/smoke-test.sh) | Docker, AWS CLI v2 | On AMD64 and ARM64, before anything is published |
-| SDK tests | [`tests/sdk/python/`](tests/sdk/python/), [`tests/sdk/node/`](tests/sdk/node/) | Docker, plus [uv](https://docs.astral.sh/uv/) for Python, or Node.js 20 or later | With the smoke test, on AMD64 and ARM64 |
+| SDK tests | [`tests/sdk/python/`](tests/sdk/python/), [`tests/sdk/node/`](tests/sdk/node/), [`tests/sdk/java/`](tests/sdk/java/) | Docker, plus [uv](https://docs.astral.sh/uv/) for Python, Node.js 20 or later, or Java 17 or later with Maven | With the smoke test, on AMD64 and ARM64 |
 
 ### Unit and static checks
 
@@ -253,7 +253,7 @@ The container is always removed at the end, and its logs are printed if a check 
 SERVICES="s3 dynamodb" tests/smoke-test.sh aws-emulator-local
 
 # Also run the SDK tests against the same emulator
-SDK_TESTS="python node" tests/smoke-test.sh aws-emulator-local
+SDK_TESTS="python node java" tests/smoke-test.sh aws-emulator-local
 ```
 
 ### SDK tests
@@ -264,17 +264,24 @@ The smoke test uses the AWS CLI. Most people use AWS Emulator from code, and eac
 |---|---|---|
 | Python | boto3 | None. It reads `AWS_ENDPOINT_URL` and `AWS_CA_BUNDLE`. |
 | JavaScript (Node.js) | AWS SDK for JavaScript v3 | `NODE_EXTRA_CA_CERTS` set to the emulator's `ca.pem`, because Node.js ignores `AWS_CA_BUNDLE`. Each client is created with `disableHostPrefix: true`. |
+| Java | AWS SDK for Java 2.x | The emulator's `truststore.p12` (PKCS12, no password, next to `ca.pem`), because Java can't read `ca.pem`. Each client sets `SdkAdvancedClientOption.DISABLE_HOST_PREFIX_INJECTION` to `true`. |
 
-Both refuse to run unless the account is `000000000000`. The easiest way to run them is `SDK_TESTS=...` above, which sets every variable. To run them against an emulator you started yourself, set the variables from [step 3](#3-point-the-aws-cli-at-the-emulator), then:
+> [!TIP]
+> AWS's guide gives Java the trust store through `JAVA_TOOL_OPTIONS`. Every JVM reads that variable, including Maven and Gradle, and the emulator's trust store replaces Java's default one. So Maven can then no longer download from Maven Central, and fails with `PKIX path building failed`. The Java test avoids this by giving the trust store only to the test JVM, through `argLine` in [`pom.xml`](tests/sdk/java/pom.xml). In Gradle, use `jvmArgs` in the `test` task. Put the path in quotes there too, in case it contains a space.
+
+They all refuse to run unless the account is `000000000000`. When no emulator is configured, the Python and Java tests skip, so running them by hand is safe. Under the smoke test, which sets `REQUIRE_EMULATOR=1`, a skip fails the run instead, so CI can't go green without testing anything. The easiest way to run them is `SDK_TESTS=...` above, which sets every variable. To run them against an emulator you started yourself, set the variables from [step 3](#3-point-the-aws-cli-at-the-emulator), then:
 
 ```bash
 uv run --group sdk python -m unittest discover -s tests/sdk/python -v
 
 export NODE_EXTRA_CA_CERTS=~/.aws/emulator/9297/ca.pem
 (cd tests/sdk/node && npm ci && npm test)
+
+# Reads ~/.aws/emulator/9297/truststore.p12; another path: -Demulator.truststore=...
+(cd tests/sdk/java && mvn test)
 ```
 
-For other SDKs (Go, Java, Rust, .NET), see AWS's guide [Pointing your AWS SDK at AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/point-sdk-to-emulator.html).
+For other SDKs (Go, Rust, .NET), see AWS's guide [Pointing your AWS SDK at AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/point-sdk-to-emulator.html).
 
 ### Python tooling
 
@@ -301,6 +308,7 @@ tests/
   smoke-test.sh          Runs the image and checks seven services with the AWS CLI
   sdk/python/            The same kind of checks with boto3 (dependencies in pyproject.toml)
   sdk/node/              The same kind of checks with the AWS SDK for JavaScript v3
+  sdk/java/              The same kind of checks with the AWS SDK for Java 2.x (Maven)
 ```
 
 ## Things to know
@@ -322,9 +330,9 @@ tests/
 - [x] Immutable version tags
 - [x] Daily detection of new AWS Emulator releases, with an automatic pull request
 - [x] Unit tests for the release checker and static checks on the Dockerfile
-- [x] SDK tests for Python (boto3) and JavaScript (Node.js)
+- [x] SDK tests for Python (boto3), JavaScript (Node.js) and Java
 - [x] SDK tests run in CI on both architectures
-- [ ] SDK tests for Go and Java
+- [ ] SDK test for Go
 - [ ] Docker Compose example
 
 ## Licensing
