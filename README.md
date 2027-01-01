@@ -1,8 +1,16 @@
-# aws-emulator-docker
+# AWS Emulator Docker image (ARM64 and AMD64)
 
 [![Build, test and publish](https://github.com/ritikmitra/aws-emulator-docker/actions/workflows/build.yml/badge.svg)](https://github.com/ritikmitra/aws-emulator-docker/actions/workflows/build.yml)
 
-Community-built Docker images for [AWS Emulator](https://github.com/aws/aws-emulator): pinned to a specific version, verified against AWS's package-signing key, and built for both ARM64 and AMD64 from one Dockerfile.
+Run AWS services locally in Docker. This project publishes a ready-to-use, community-built Docker image for [AWS Emulator](https://github.com/aws/aws-emulator), AWS's local emulator of the AWS APIs, so you can develop and test against S3, DynamoDB, SQS, SNS, KMS, Secrets Manager and SSM Parameter Store without an AWS account.
+
+```bash
+docker pull ghcr.io/ritikmitra/aws-emulator:latest
+```
+
+Each image is pinned to a specific version and verified against AWS's package-signing key. New versions are tested with the AWS CLI, Python (boto3), Node.js and Java on ARM64 and AMD64 Linux before they're published. The ARM64 image is also the one for Apple silicon Macs.
+
+[Quick start](#quick-start) · [Image tags](#image-tags) · [SDK examples](#sdk-tests) · [FAQ](#faq) · [Releases](https://github.com/ritikmitra/aws-emulator-docker/releases)
 
 > [!IMPORTANT]
 > This is a community project. It is not affiliated with, endorsed by, or supported by Amazon Web Services. AWS Emulator is built and published by AWS; this repository only packages AWS's official release into a container image. If the emulator itself behaves differently from AWS, report it [upstream](https://github.com/aws/aws-emulator/issues).
@@ -318,6 +326,36 @@ tests/
 - **One account, one Region.** The emulator acts as account `000000000000`. Use one Region per emulator.
 - **Memory.** The emulator uses about 160 MiB when idle and grows as you create resources. The `--memory=2g` option caps it; if it goes over, the container stops with exit code 137.
 - **Image size.** The package installs to roughly 900 MB, so expect an image of about 1 GB.
+
+## FAQ
+
+### Is there an official AWS Emulator Docker image?
+
+No. AWS publishes a Dockerfile for you to build yourself, but no prebuilt image. This project publishes one at `ghcr.io/ritikmitra/aws-emulator`. It's a community project, not an AWS one.
+
+### Do I need an AWS account or real AWS credentials?
+
+No. The emulator creates its own local credentials and acts as account `000000000000`. See [Point the AWS CLI at the emulator](#3-point-the-aws-cli-at-the-emulator).
+
+### Does it run on Apple silicon Macs and on Windows?
+
+Yes, through Docker Desktop. Docker pulls the ARM64 or AMD64 image automatically. See [Start the emulator](#2-start-the-emulator) for the commands.
+
+### Which AWS services can I run locally?
+
+This project tests S3, DynamoDB, SQS, SNS, KMS, Secrets Manager and SSM Parameter Store before every release. AWS Emulator covers more services than that; AWS publishes scores for how closely each one matches with [every release](https://github.com/aws/aws-emulator/releases).
+
+### How do I use it with boto3, Node.js or Java?
+
+Set the same variables as for the AWS CLI, plus the settings in [SDK tests](#sdk-tests). The tests there are complete programs you can copy from.
+
+### Is my data kept when the container stops?
+
+No. All resources are held in memory and deleted when the container stops.
+
+### Why does SQS fail with `ERR_TLS_CERT_ALTNAME_INVALID` in Node.js?
+
+AWS Emulator 1.0.1534 returns queue URLs on `sqs.<region>.localhost`, a hostname its certificate doesn't cover, and the AWS SDK for JavaScript v3 sends SQS requests to that host. AWS tracks it as a [known issue](https://github.com/aws/aws-emulator/blob/v1.0.1537/issues/things-that-do-not-work/20270101T020403Z-sqs-queue-urls-announce-an-authority-the-emulator.md). Use the `1.0.1523.1` image, or create the client with `useQueueUrlAsEndpoint: false` so that it uses your configured endpoint.
 
 ## Roadmap
 
